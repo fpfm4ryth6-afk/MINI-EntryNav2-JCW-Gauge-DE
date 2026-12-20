@@ -67,7 +67,8 @@ static std::string pixels(unsigned model) {
     while(off+12<=s.size()) {
         unsigned n=be32(p+off); if(n>s.size()-off-12) return "";
         if(crc32(0,p+off+4,n+4)!=be32(p+off+8+n)) return "";
-        if(!memcmp(p+off+4,"IDAT",4)) compressed.append(s,off+8,n); off+=n+12;
+        if(!memcmp(p+off+4,"IDAT",4)) compressed.append(s,off+8,n);
+        off+=n+12;
     }
     if(off!=s.size() || memcmp(p+off-8,"IEND",4)) return "";
     unsigned long n=5121*480; std::string raw(n,'\0');
@@ -116,9 +117,25 @@ int main(int argc, char** argv) {
     CHECK_EQ(g_fake.modelWrites[99], 2);
     CHECK(pixels(99) != home);
 
+    // Actual UTF-16 CDS callbacks -> render scheduler -> decoded PNG. No changed sensor data.
+    const std::string originalHome = pixels(99);
+    feed("vehicle.language", "{\"language\":1}");
+    runPosted();
+    const std::string germanHome = pixels(99);
+    CHECK_EQ(g_fake.modelWrites[99], 3);
+    CHECK(!germanHome.empty() && germanHome != originalHome);
+    feed("vehicle.language", "{\"error\":400}");
+    runPosted();
+    CHECK_EQ(g_fake.modelWrites[99], 3);
+    feed("vehicle.language", "{\"language\":3}");
+    runPosted();
+    CHECK_EQ(g_fake.modelWrites[99], 4);
+    CHECK(pixels(99) == originalHome);
+
     // Fullscreen non-plugin (appType != "4" without menuTitle, e.g. CarPlay / RVC) must stop rendering & idle at 500 ms.
     feed("hmi.graphicalContext", "{\"graphicalContext\":{\"appType\":\"1\"}}");
     int beforeCarPlay = g_fake.bufferStreamsDestroyed;
+    feed("vehicle.language", "{\"language\":1}");
     feed("engine.temperature", "{\"engine\":95,\"oil\":102}");
     runPosted();
     CHECK_EQ(g_fake.bufferStreamsDestroyed, beforeCarPlay);

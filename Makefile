@@ -55,7 +55,7 @@ GEN_RES       = $(filter-out 1280x480,$(RESOLUTIONS))
 
 # The plugin's modules (src/app.hpp lists what each one does) and the headers they share.
 PLUGIN_SRC = src/engine_data.cpp src/cds.cpp src/render.cpp src/jcw_draw.cpp src/jcw_themes.cpp src/frames.cpp src/storage.cpp src/log.cpp
-SRC = $(PLUGIN_SRC) $(wildcard src/*.hpp) res/jcw-native/atlas.inc res/jcw-native/race_atlas.inc
+SRC = $(PLUGIN_SRC) $(wildcard src/*.hpp) $(wildcard res/jcw-native/*.inc)
 
 .PHONY: all lib db gen check clean entrynav2 entrynav2-dist entrynav2-dist-all entrynav2-diag-dist
 all: lib
@@ -108,6 +108,13 @@ gen/%/GaugeApp_frames.bin: $(GEN_SRC)
 
 check:
 	$(MAKE) -C tests check
+
+.PHONY: previews arm-check
+previews:
+	$(MAKE) -C tests previews
+
+arm-check:
+	python3 toolchain/jcw_arm.py check
 
 clean:
 	rm -f libGaugeApp.so

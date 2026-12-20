@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 480" width="1280" height="480">
+  <title>JCW Gauge · Deutsche iDrive-Menüstruktur (Schema)</title>
+  <rect x="0" y="0" width="1280" height="480" fill="#090b10" />
+  <text x="52" y="56" fill="#f6f8fb" font-family="DejaVu Sans, sans-serif" font-size="30" font-weight="bold">OPTION</text>
+  <rect x="52" y="76" width="550" height="2" fill="#f54e51" />
+  <rect x="52" y="93" width="550" height="54" fill="#181e27" />
+  <text x="70" y="129" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="normal">Sportinstrumente</text>
+  <rect x="52" y="150" width="550" height="54" fill="#181e27" />
+  <text x="70" y="186" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="normal">Verbrauch &amp; Fahrt</text>
+  <rect x="52" y="207" width="550" height="54" fill="#181e27" />
+  <text x="70" y="243" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="normal">Fahrleistungen</text>
+  <rect x="52" y="264" width="550" height="54" fill="#181e27" />
+  <text x="70" y="300" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="normal">Fahrzeugstatus</text>
+  <rect x="52" y="321" width="550" height="54" fill="#82252b" />
+  <text x="70" y="357" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="normal">Anzeigedesign</text>
+  <text x="562" y="357" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="30" font-weight="normal">›</text>
+  <text x="56" y="407" fill="#a4afbe" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="normal">Built By TAO · Github.com/cerary</text>
+  <text x="676" y="56" fill="#f6f8fb" font-family="DejaVu Sans, sans-serif" font-size="30" font-weight="bold">Anzeigedesign</text>
+  <rect x="676" y="76" width="550" height="2" fill="#f54e51" />
+  <rect x="676" y="93" width="550" height="54" fill="#181e27" />
+  <text x="694" y="129" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="normal">JCW-Ring</text>
+  <rect x="676" y="150" width="550" height="54" fill="#181e27" />
+  <text x="694" y="186" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="normal">BMW M4 GT4</text>
+  <rect x="676" y="207" width="550" height="54" fill="#181e27" />
+  <text x="694" y="243" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="normal">F1 PCU-8D</text>
+  <rect x="676" y="264" width="550" height="54" fill="#181e27" />
+  <text x="694" y="300" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="normal">WRC Rally1</text>
+  <text x="680" y="407" fill="#a4afbe" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="normal">Built By TAO · Github.com/cerary</text>
+  <text x="52" y="458" fill="#a4afbe" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="normal">JCW Gauge    /    Menüstruktur aus den RHMI-Ressourcen    /    Schematische Darstellung</text>
+</svg>

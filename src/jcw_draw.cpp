@@ -6,6 +6,7 @@
 //   - MINI ID6 pure black theme (Sport/Dark)
 // Caches the active page's static 3D backdrop (~2.4 MB) on demand and frees it via releaseCache() when hidden.
 #include "jcw_draw.hpp"
+#include "jcw_text.hpp"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,27 +72,15 @@ Color scaleCol(Color c, double f) {
 }
 
 // Packed 4-bit coverage glyphs, generated offline. See provenance below.
-struct Glyph {
-  unsigned code;
-  int n, w, h, x, y, adv, start;
-};
-const Glyph *glyph(unsigned c, int n);
-int mask(const Glyph &, int, int);
+#include "../res/jcw-native/atlas.inc"
+#include "../res/jcw-native/atlas_de.inc"
+const Atlas original = { glyphs, sizeof glyphs / sizeof *glyphs, coverage };
+const Atlas supplement = { deGlyphs, sizeof deGlyphs / sizeof *deGlyphs, deCoverage };
 
-unsigned decode(const char *&p) {
-  unsigned c = (Byte)*p++;
-  if (c < 128) return c;
-  int n = c >= 240 ? 3 : c >= 224 ? 2 : 1;
-  c &= (1 << (6 - n)) - 1;
-  while (n-- && (*p & 0xc0) == 0x80)
-    c = (c << 6) | ((Byte)*p++ & 63);
-  return c;
-}
-
-struct Canvas {
+struct Canvas : Text {
   Byte *rgb;
   int cx, cy, top, bottom;
-  Canvas(Byte *data, int x, int y) : rgb(data), cx(x), cy(y), top(0), bottom(height) {}
+  Canvas(Byte *data, int x, int y, bool de) : Text(de, original, supplement), rgb(data), cx(x), cy(y), top(0), bottom(height) {}
 
   void pix(int x, int y, Color c, int a) {
     if (a <= 0 || x < 0 || x >= width || y < top || y >= bottom) return;
@@ -438,20 +427,21 @@ struct Canvas {
   void drawTextRaw(double x, double y, const char *s, int n, Color c, double rotation, int alphaScale) {
     int len = 0;
     for (const char *p = s; *p;) {
-      const Glyph *g = glyph(decode(p), n);
+      const Glyph *g = glyph(p, n);
       if (g) len += g->adv;
     }
     int pen = -len / 2;
     double co = cos(rotation * rad), si = sin(rotation * rad);
     while (*s) {
-      const Glyph *g = glyph(decode(s), n);
+      const Byte *data;
+      const Glyph *g = glyph(s, n, &data);
       if (!g) continue;
       int left = pen + g->x, topG = g->y;
       pen += g->adv;
       if (!rotation) {
         for (int j = 0; j < g->h; ++j)
           for (int i = 0; i < g->w; ++i) {
-            int m = (mask(*g, i, j) * alphaScale) / 255;
+            int m = (mask(data, *g, i, j) * alphaScale) / 255;
             if (m > 0) pix((int)(x + 0.5) + left + i, (int)(y + 0.5) + topG + j, c, m);
           }
       } else {
@@ -461,7 +451,7 @@ struct Canvas {
             int u = (int)floor(i * co + j * si - left + 0.5);
             int v = (int)floor(-i * si + j * co - topG + 0.5);
             if (u >= 0 && u < g->w && v >= 0 && v < g->h) {
-              int ma = (mask(*g, u, v) * alphaScale) / 255;
+              int ma = (mask(data, *g, u, v) * alphaScale) / 255;
               if (ma > 0) pix((int)(x + 0.5) + i, (int)(y + 0.5) + j, c, ma);
             }
           }
@@ -602,19 +592,19 @@ void buildHomeStatic(Canvas &p) {
   p.mark(496.0, 180.0, -13.0, 13.0, 0x6c7d90, 1.2, 175);
 
   // Static titles & units — all 6 midline columns share exact horizontal baselines (cy-36 / cy+2 / cy+38)
-  p.text(36, 24,          "油门",   15, greenText);
-  p.text(36, height - 52, "制动",   15, 0xff928e);
-  p.text(p.cx - 440, p.cy - 36, "转速",   15, labelCol);
-  p.text(p.cx - 440, p.cy + 38, "rpm",    12, unitCol);
-  p.text(p.cx - 327, p.cy - 36, "挡位",   15, labelCol);
+  p.text(36, 24,          p.tr("油门", "Gas"),   15, greenText);
+  p.text(36, height - 52, p.tr("制动", "Bremse"),   15, 0xff928e);
+  p.text(p.cx - 440, p.cy - 36, p.tr("转速", "Drehzahl"),   15, labelCol);
+  p.text(p.cx - 440, p.cy + 38, p.tr("rpm", "U/min"),    12, unitCol);
+  p.text(p.cx - 327, p.cy - 36, p.tr("挡位", "Gang"),   15, labelCol);
 
-  p.text(p.cx + 327, p.cy - 36, "机油",   15, labelCol);
+  p.text(p.cx + 327, p.cy - 36, p.tr("机油", "Motoröl"),   15, labelCol);
   p.text(p.cx + 327, p.cy + 38, "°C",     12, unitCol);
-  p.text(p.cx + 440, p.cy - 36, "冷却液", 15, labelCol);
+  p.text(p.cx + 440, p.cy - 36, p.tr("冷却液", "Kühlmittel"), 15, labelCol);
   p.text(p.cx + 440, p.cy + 38, "°C",     12, unitCol);
-  p.text(p.cx + 552, p.cy - 36, "扭矩",   15, labelCol);
+  p.text(p.cx + 552, p.cy - 36, p.tr("扭矩", "Drehmom."),   15, labelCol);
   p.text(p.cx + 552, p.cy + 38, "N·m",    12, unitCol);
-  p.text(p.cx + 664, p.cy - 36, "功率",   15, labelCol);
+  p.text(p.cx + 664, p.cy - 36, p.tr("功率", "Leistung"),   15, labelCol);
   p.text(p.cx + 664, p.cy + 38, "kW",     12, unitCol);
 
   // Central clean obsidian dial well + directional metallic bezel + full circular pure-white dot matrix
@@ -644,8 +634,8 @@ void buildHomeStatic(Canvas &p) {
   p.softEllipseScrim(p.cx, p.cy - 122, 66, 14, 155);
   p.softEllipseScrim(p.cx, p.cy - 96, 42, 13, 160);
   const double ox[4] = {-1.0, 1.0, 0.0, 0.0}, oy[4] = {0.0, 0.0, -1.0, 1.0};
-  for (int k = 0; k < 4; ++k) p.drawTextRaw(p.cx + ox[k], p.cy - 122 + oy[k], "G - F O R C E", 18, 0x030508, 0, 170);
-  p.text(p.cx, p.cy - 122, "G - F O R C E", 18, 0xffffff, 0, 210);
+  for (int k = 0; k < 4; ++k) p.drawTextRaw(p.cx + ox[k], p.cy - 122 + oy[k], p.tr("G - F O R C E", "G - K R A F T"), 18, 0x030508, 0, 170);
+  p.text(p.cx, p.cy - 122, p.tr("G - F O R C E", "G - K R A F T"), 18, 0xffffff, 0, 210);
 }
 
 void drawHomeDynamic(Canvas &p, const View &v) {
@@ -701,13 +691,13 @@ void drawHomeDynamic(Canvas &p, const View &v) {
   // Dynamic numeric readouts — Left side
   p.text(34, 52, Number(v, 2, 0, "%").s, 20, white);
   bool braking = valid(v, 3) && v.v[3] > 0.0;
-  p.text(36, height - 24, valid(v, 3) ? (braking ? "作用" : "释放") : "—", 20, braking ? 0xffa6a2 : white);
+  p.text(36, height - 24, valid(v, 3) ? (braking ? p.tr("作用", "Ein") : p.tr("释放", "Aus")) : "—", 20, braking ? 0xffa6a2 : white);
 
   // 29px RPM keeps 4 digits (e.g. 6500) generous & clean between R3 and R2
   p.text(p.cx - 440, p.cy + 2, Number(v, 46, 0).s, 29, white);
   p.text(p.cx - 327, p.cy + 2, names[gear], 35, gearTextCol);
   int hint = valid(v, 5) && v.v[5] == 1 ? 1 : valid(v, 5) && v.v[5] == 2 ? 2 : 0;
-  p.text(p.cx - 327, p.cy + 38, hint == 1 ? "↑ 升挡" : hint == 2 ? "↓ 降挡" : "—", 17, hint ? gold : unitCol);
+  p.text(p.cx - 327, p.cy + 38, hint == 1 ? p.tr("↑ 升挡", "↑ Hoch") : hint == 2 ? p.tr("↓ 降挡", "↓ Runter") : "—", 17, hint ? gold : unitCol);
 
   // Dynamic numeric readouts — Right side
   p.text(p.cx + 327, p.cy + 2, Number(v, 1, 0).s, 35, white);
@@ -753,13 +743,14 @@ void drawHomeDynamic(Canvas &p, const View &v) {
     snprintf(s, sizeof s, "%s%s", Number(v, 10 + i, 2).s, i == 0 ? "g MAX" : "");
     int n = 0;
     const char *q = s;
-    while (*q) { decode(q); ++n; }
+    while (*q) { Text::decode(q); ++n; }
     q = s;
     for (int j = 0; j < n; ++j) {
       const char *start = q;
-      decode(q);
+      unsigned ch = p.next(q);
       char one[5] = {0};
-      memcpy(one, start, q - start);
+      if (ch == ',') one[0] = ',';
+      else memcpy(one, start, q - start);
       double a = -90.0 + i * 90.0 + (i == 2 ? -1.0 : 1.0) * (j - (n - 1) * 0.5) * 2.9;
       p.text(p.cx + 190.0 * cos(a * rad), p.cy + 190.0 * sin(a * rad), one, 14,
              i == 0 ? 0xf0f4f8 : 0xd2dbe5, a + (i == 2 ? -90.0 : 90.0), 150);
@@ -826,17 +817,17 @@ void bandDynamic(Canvas &p, const View &v, int id, int side, double r, double fu
 
 void buildTripStatic(Canvas &p) {
   buildSecondaryBaseStatic(p);
-  p.text(p.cx - 498, p.cy - 46, "剩余油量", 18, labelCol);
+  p.text(p.cx - 498, p.cy - 46, p.tr("剩余油量", "Im Tank"), 18, labelCol);
   p.text(p.cx - 498, p.cy + 48, "L",       15, unitCol);
-  p.text(p.cx - 360, p.cy - 46, "预计续航", 18, labelCol);
+  p.text(p.cx - 360, p.cy - 46, p.tr("预计续航", "Reichweite"), 18, labelCol);
   p.text(p.cx - 360, p.cy + 48, "km",      15, unitCol);
-  p.text(p.cx + 360, p.cy - 46, "本次平均", 18, labelCol);
+  p.text(p.cx + 360, p.cy - 46, p.tr("本次平均", "Ø Fahrt"), 18, labelCol);
   p.text(p.cx + 360, p.cy + 48, "L/100 km",15, unitCol);
-  p.text(p.cx + 506, p.cy - 46, "已耗燃油", 18, labelCol);
+  p.text(p.cx + 506, p.cy - 46, p.tr("已耗燃油", "Verbraucht"), 18, labelCol);
   p.text(p.cx + 506, p.cy + 48, "L",       15, unitCol);
-  p.text(p.cx, p.cy - 120, "FUEL  /  TRIP", 16, mint);
-  p.text(p.cx, p.cy - 82,  "瞬时油耗", 23, white);
-  p.text(p.cx, p.cy + 82,  "近 5 分钟", 13, dimCol);
+  p.text(p.cx, p.cy - 120, p.tr("FUEL  /  TRIP", "VERBRAUCH  /  FAHRT"), 16, mint);
+  p.text(p.cx, p.cy - 82,  p.tr("瞬时油耗", "Momentanverbrauch"), 23, white);
+  p.text(p.cx, p.cy + 82,  p.tr("近 5 分钟", "Letzte 5 Minuten"), 13, dimCol);
   p.rect(p.cx - 75, p.cy + 131, 150, 1, 0x4c5a6a, 140);
 }
 
@@ -870,7 +861,7 @@ void drawTripDynamic(Canvas &p, const View &v) {
     int m = (int)v.v[27];
     snprintf(time, sizeof time, "%02d:%02d", m / 60, m % 60);
   }
-  snprintf(footer, sizeof footer, "本次里程 %s · 时长 %s", Number(v, 26, 1, " km").s, time);
+  snprintf(footer, sizeof footer, p.tr("本次里程 %s · 时长 %s", "Fahrt %s · Zeit %s"), Number(v, 26, 1, " km").s, time);
   p.text(p.cx, height - 20, footer, 17, 0xdce4ee);
   if (valid(v, rate)) {
     double endA = 138.0 + 264.0 * sat(v.v[rate] / (idle ? 4.0 : 20.0));
@@ -885,13 +876,13 @@ void buildPerfStatic(Canvas &p) {
   p.text(p.cx - 498, p.cy + 48, "s  ·  km/h", 15, unitCol);
   p.text(p.cx - 360, p.cy - 46, "80–120",     18, labelCol);
   p.text(p.cx - 360, p.cy + 48, "s  ·  km/h", 15, unitCol);
-  p.text(p.cx + 360, p.cy - 46, "100–0 制动", 18, labelCol);
-  p.text(p.cx + 360, p.cy + 48, "m",          15, unitCol);
-  p.text(p.cx + 506, p.cy - 46, "¼ 英里",     18, labelCol);
+  p.text(p.cx + 360, p.cy - 46, p.tr("100–0 制动", "Bremsweg"), 18, labelCol);
+  p.text(p.cx + 360, p.cy + 48, p.tr("m", "100–0 · m"),          15, unitCol);
+  p.text(p.cx + 506, p.cy - 46, p.tr("¼ 英里", "¼ Meile"),     18, labelCol);
   p.text(p.cx + 506, p.cy + 48, "s",          15, unitCol);
-  p.text(p.cx, p.cy - 118, "JCW  /  PERFORMANCE", 15, 0xff756c);
+  p.text(p.cx, p.cy - 118, p.tr("JCW  /  PERFORMANCE", "JCW  /  FAHRLEISTUNGEN"), 15, 0xff756c);
   p.text(p.cx, p.cy - 66,  "0–100 km/h", 29, white);
-  p.text(p.cx, height - 19, "0–100 原厂参考 6.1 s   /   非本车成绩", 14, 0xd4dde7);
+  p.text(p.cx, height - 19, p.tr("0–100 原厂参考 6.1 s   /   非本车成绩", "0–100 · Werk 6,1 s · kein Messwert"), 14, 0xd4dde7);
 }
 
 void drawPerfDynamic(Canvas &p, const View &v) {
@@ -908,12 +899,12 @@ void drawPerfDynamic(Canvas &p, const View &v) {
   int status = valid(v, 36) && v.v[36] >= 0 && v.v[36] < 5 ? (int)v.v[36] : 0;
   bool running = status == 2 && valid(v, 29);
   bool showLast = !running && status > 1 && valid(v, 30);
-  const char *state = running ? "计时中" : showLast ? "上次成绩" : status ? "待测" : "无数据";
+  const char *state = running ? p.tr("计时中", "Messung läuft") : showLast ? p.tr("上次成绩", "Letzte Zeit") : status ? p.tr("待测", "Bereit") : p.tr("无数据", "Keine Daten");
   p.text(p.cx, p.cy + 8, running ? Number(v, 29, 1).s : showLast ? Number(v, 30, 1).s : "—", 76, white);
   char line[80];
   snprintf(line, sizeof line, "%s  /  s", state);
   p.text(p.cx, p.cy + 62, line, 16, dimCol);
-  snprintf(line, sizeof line, "最佳  %s", Number(v, 31, 1, " s").s);
+  snprintf(line, sizeof line, p.tr("最佳  %s", "Bestzeit  %s"), Number(v, 31, 1, " s").s);
   p.text(p.cx, p.cy + 110, line, 23, valid(v, 31) ? 0xffd276 : dimCol);
   if (running && valid(v, 28)) {
     double endA = -90.0 + 360.0 * sat(v.v[28] / 100.0);
@@ -944,16 +935,16 @@ Color batCol(double b) {
 void buildVehicleStatic(Canvas &p) {
   buildSecondaryBaseStatic(p);
   p.mark(185.0, -90.0, -5.0, 5.0, white, 2.5);
-  p.text(p.cx - 498, p.cy - 46, "车外温度", 18, labelCol);
+  p.text(p.cx - 498, p.cy - 46, p.tr("车外温度", "Außen"), 18, labelCol);
   p.text(p.cx - 498, p.cy + 48, "°C",      15, unitCol);
-  p.text(p.cx - 360, p.cy - 46, "车内温度", 18, labelCol);
+  p.text(p.cx - 360, p.cy - 46, p.tr("车内温度", "Innen"), 18, labelCol);
   p.text(p.cx - 360, p.cy + 48, "°C",      15, unitCol);
-  p.text(p.cx + 360, p.cy - 46, "蒸发箱",   18, labelCol);
+  p.text(p.cx + 360, p.cy - 46, p.tr("蒸发箱", "Verdampfer"),   p.german ? 15 : 18, labelCol);
   p.text(p.cx + 360, p.cy + 48, "°C",      15, unitCol);
-  p.text(p.cx + 506, p.cy - 46, "12V 电瓶", 18, labelCol);
+  p.text(p.cx + 506, p.cy - 46, p.tr("12V 电瓶", "12-V-Batterie"), p.german ? 15 : 18, labelCol);
   p.text(p.cx + 506, p.cy + 48, "%",       15, unitCol);
-  p.text(p.cx, p.cy - 98, "JCW  /  VEHICLE", 15, ice);
-  p.text(p.cx, p.cy - 66, "方向盘转角", 20, 0xe2e9f0);
+  p.text(p.cx, p.cy - 98, p.tr("JCW  /  VEHICLE", "JCW  /  FAHRZEUG"), 15, ice);
+  p.text(p.cx, p.cy - 66, p.tr("方向盘转角", "Lenkwinkel"), 20, 0xe2e9f0);
 }
 
 void drawVehicleDynamic(Canvas &p, const View &v) {
@@ -993,54 +984,55 @@ void drawVehicleDynamic(Canvas &p, const View &v) {
   else strcpy(degBuf, "—");
   p.text(p.cx + (hasSteer ? 8 : 0), p.cy - 4, degBuf, 73, hasSteer ? white : dimCol);
 
-  const char *dirTxt = "EPS 待机";
+  const char *dirTxt = p.tr("EPS 待机", "EPS in Bereitschaft");
   Color dirCol = dimCol;
   if (hasSteer) {
-    if (fabs(steer) < 2.0) { dirTxt = "回正"; dirCol = 0x7ad6b0; }
-    else if (steer < 0)    { dirTxt = "← 左打"; dirCol = ice; }
-    else                   { dirTxt = "右打 →"; dirCol = ice; }
+    if (fabs(steer) < 2.0) { dirTxt = p.tr("回正", "Geradeaus"); dirCol = 0x7ad6b0; }
+    else if (steer < 0)    { dirTxt = p.tr("← 左打", "← Links"); dirCol = ice; }
+    else                   { dirTxt = p.tr("右打 →", "Rechts →"); dirCol = ice; }
   }
   p.text(p.cx, p.cy + 48, dirTxt, 20, dirCol);
 
-  const char *engTxt = "发动机  —";
+  const char *engTxt = p.tr("发动机  —", "Motor  —");
   Color engCol = dimCol;
   if (valid(v, 43) && v.v[43] >= 0.0 && v.v[43] <= 20.0) {
     int st = (int)(v.v[43] + 0.5);
-    if (st == 2)      { engTxt = "发动机  运行中"; engCol = greenText; }
-    else if (st == 1) { engTxt = "发动机  启动中"; engCol = gold; }
-    else              { engTxt = "发动机  已熄火"; engCol = dimCol; }
+    if (st == 2)      { engTxt = p.tr("发动机  运行中", "Motor läuft"); engCol = greenText; }
+    else if (st == 1) { engTxt = p.tr("发动机  启动中", "Motor startet"); engCol = gold; }
+    else              { engTxt = p.tr("发动机  已熄火", "Motor aus"); engCol = dimCol; }
   }
   p.text(p.cx, p.cy + 84, engTxt, 17, engCol);
 
   char fFuel[32] = "—", fSpd[32] = "—", footer[128];
   if (valid(v, 44)) snprintf(fFuel, sizeof fFuel, "%.1f L/100km", v.v[44]);
   if (valid(v, 45)) snprintf(fSpd,  sizeof fSpd,  "%.1f km/h", v.v[45]);
-  snprintf(footer, sizeof footer, "均耗 %s · 均速 %s", fFuel, fSpd);
+  snprintf(footer, sizeof footer, p.tr("均耗 %s · 均速 %s", "Ø %s · Ø %s"), fFuel, fSpd);
   p.text(p.cx, height - 20, footer, 14, 0xdce4ee);
 }
 
-void buildStaticPage(int key, Byte *dst) {
+void buildStaticPage(int key, Byte *dst, bool german) {
   memset(dst, 0, kCanvasBytes);
-  Canvas p(dst, centerX, height / 2);
+  Canvas p(dst, centerX, height / 2, german);
   if (key == 0)      buildHomeStatic(p);
   else if (key == 1) buildTripStatic(p);
   else if (key == 2) buildPerfStatic(p);
   else if (key == 3) buildVehicleStatic(p);
 }
 
-bool prepareBackdrop(int key, Byte *rgb) {
+bool prepareBackdrop(int key, Byte *rgb, bool german) {
+  const int cacheKey = key + (german ? 4 : 0);
   if (!g_staticBg) {
     g_staticBg = (Byte *)malloc(kCanvasBytes);
     g_cachedKey = -1;
   }
   if (!g_staticBg) {
     // OOM fallback: render static backdrop directly into destination buffer.
-    buildStaticPage(key, rgb);
+    buildStaticPage(key, rgb, german);
     return true;
   }
-  if (g_cachedKey != key) {
-    buildStaticPage(key, g_staticBg);
-    g_cachedKey = key;
+  if (g_cachedKey != cacheKey) {
+    buildStaticPage(key, g_staticBg, german);
+    g_cachedKey = cacheKey;
   }
   memcpy(rgb, g_staticBg, kCanvasBytes);
   return true;
@@ -1067,33 +1059,11 @@ void draw(int screen, const View &v, unsigned char *rgb) {
     memset(rgb, 0, kCanvasBytes);
     return;
   }
-  prepareBackdrop(key, rgb);
-  Canvas p(rgb, centerX, height / 2);
+  prepareBackdrop(key, rgb, v.german);
+  Canvas p(rgb, centerX, height / 2, v.german);
   if (key == 0)      drawHomeDynamic(p, v);
   else if (key == 1) drawTripDynamic(p, v);
   else if (key == 2) drawPerfDynamic(p, v);
   else               drawVehicleDynamic(p, v);
 }
-
-namespace {
-#include "../res/jcw-native/atlas.inc"
-const Glyph *glyph(unsigned code, int n) {
-  int low = 0, high = sizeof glyphs / sizeof *glyphs;
-  while (low < high) {
-    int mid = low + (high - low) / 2;
-    const Glyph &g = glyphs[mid];
-    if (g.n < n || (g.n == n && g.code < code))
-      low = mid + 1;
-    else if (g.n == n && g.code == code)
-      return &g;
-    else
-      high = mid;
-  }
-  return 0;
-}
-int mask(const Glyph &g, int x, int y) {
-  int i = g.w * y + x, a = coverage[g.start + i / 2];
-  return ((i & 1) ? a & 15 : a >> 4) * 17;
-}
-} // namespace
 } // namespace jcw

@@ -9,6 +9,7 @@ struct View {
   bool ok[48];
   double history[30];
   bool historyOk[30];
+  bool german; // false preserves the original instrument artwork
 };
 enum Theme {
   kThemeJcwRing = 0, // JCW 圆环 (default)

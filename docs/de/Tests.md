@@ -1,0 +1,64 @@
+# Deutsche Lokalisierung · Änderungen und Testbericht
+
+**20. Dezember 2026 · Revbyte · Entwicklungsstand ohne Installationsfreigabe**
+
+Ausgangsstand auf `develop/de-localization` ist [6ad4195](https://github.com/fpfm4ryth6-afk/MINI-EntryNav2-JCW-Gauge-DE/commit/6ad41953056a854af9863dd8ca75b0e876296ed3). Dort waren die deutschen iDrive-Menütexte und Seitentitel bereits vorhanden. Die neuen Tests liefen lokal unter Linux. [Vorschau aller Seiten](README.md)
+
+## Änderungen am Renderer
+
+- [render.cpp](../../src/render.cpp) übernimmt die bereits empfangene iDrive-Sprache unter der vorhandenen Datensperre. Der Wert `1` aktiviert Deutsch. Die Sprache gehört zum Vergleich der letzten erfolgreichen Ausgabe jeder Seite. Eine fehlgeschlagene Übertragung wird erneut versucht. Ein Wechsel zwischen zwei anderen Sprachen löst allein keinen neuen Frame aus.
+- [jcw_draw.hpp](../../src/jcw_draw.hpp) ergänzt die Sprache im internen Anzeigezustand. [jcw_draw.cpp](../../src/jcw_draw.cpp) berücksichtigt sie auch im Schlüssel für den statischen Hintergrund. Die Bewegungsspur der G-Kraft bleibt beim Sprachwechsel erhalten.
+- [jcw_themes.cpp](../../src/jcw_themes.cpp) und der JCW-Ring verwenden deutsche Beschriftungen, Einheiten, Status- und Warntexte. Wo das Original zwei Sprachen nebeneinander zeigt, stehen im deutschen Layout Bezeichnung und Einheit bzw. Zusatzangabe. Lange Texte im Ring wurden gekürzt oder in einer kleineren vorhandenen Schriftgröße gesetzt. Die Textpuffer für zusammengesetzte Anzeigen wurden erweitert.
+- [jcw_text.hpp](../../src/jcw_text.hpp) bündelt UTF-8-Dekodierung und Schriftzugriff. Das Dezimalkomma entsteht erst beim Zeichnen. Der Prozess behält seine Zahleneinstellungen. Die Originalatlanten bleiben unverändert. Zwei [Ergänzungstabellen](../../res/jcw-native/README.md) liefern 228 bzw. 80 zusätzliche Glyphen mit zusammen 52.419 Byte Pixeldaten.
+- Die Makefiles berücksichtigen die Ergänzungstabellen und binden Tests, [Vorschauen](../../tests/jcw_preview.cpp), [Menüschema](../../toolchain/jcw_menu_preview.py) und [ARM-Prüfung](../../toolchain/jcw_arm.py) ein. Die deutsche, englische und chinesische Dokumentation weisen auf den Entwicklungsstand hin.
+
+Die Änderungen betreffen keine CDS-Abonnements, Messwertberechnungen, Schwellenwerte, Speicherroutinen, Sichtbarkeitsregeln oder Absturzsperren. Der Vergleich mit dem Ausgangsstand ergab für die entsprechenden Quelldateien, die Originalatlanten, die OFL-Datei und die Verzeichnisse `plugin/` und `package/` keine Änderungen. Im Renderer sind die Messwertaufnahme, Geometrie, Farbverläufe und Zeitsteuerung erhalten.
+
+## Ausgeführte Prüfungen
+
+Verwendet wurden Linux x86-64, GCC 14.2.0, GNU readelf 2.44, Python 3.12.16, Pillow 13.0.0 für die Schriftgenerierung und Zig 0.17.1. Die Testdaten sind synthetisch.
+
+| Prüfung | Ergebnis |
+|---|---|
+| `make check` nach sauberem Test-Build | Bestanden. Vier Python-Tests, Pixel-, Anzeigezustands-, Statistik- und CDS-Tests sowie Plugin-Lebenszyklus für die simulierten NBT-Evo- und EntryNav2-Umgebungen. Die OEM-Prüfung wurde separat als übersprungen gemeldet. |
+| Sprachauswahl und Hintergrund | Alle 16 Ansichten wechseln zur deutschen Darstellung und zurück. Kalter und bereits gefüllter Hintergrundspeicher liefern für Deutsch dieselben Pixel. Bei der Umschaltung bleiben die 48 Messwertfelder und 30 Verlaufseinträge samt Gültigkeit gleich. |
+| Simulierte iDrive-Ereignisse | Die Meldung `vehicle.language = 1` ändert die dekodierte PNG-Ausgabe auch bei konstanten Sensorwerten. Eine Fehlermeldung behält Deutsch bei. Der Wert `3` stellt das ursprüngliche Bild wieder her. Beim simulierten Wechsel zu CarPlay bzw. einer anderen App bleibt die Bildausgabe aus. |
+| Deutsche Instrumente | 4 Designs × 4 Seiten × 6 Datenlagen ergeben 96 erfolgreich gerenderte Bilder ohne fehlende Glyphen oder chinesische Zeichen. Das größte native PNG war 389.397 Byte groß und blieb unter 1 MiB. |
+| Zustände und Animationen | Geprüft wurden unter anderem fehlende Werte, Nullwerte, Standverbrauch, laufende Zeitmessung, Schaltwechsel, niedriger Tank- und Batteriestand, Lenkung, Verlaufslücken und das Ausblenden der G-Spur nach vier Sekunden. Der GT4-Warnbalken wurde jeweils knapp unter und an den bestehenden Grenzen für Öl und Kühlmittel geprüft. |
+| `python3 tests/compare_jcw.py` | 96 von 96 unveränderten Sprachansichten waren im direkten RGBA-Vergleich pixelgleich mit `6ad4195`. Der Test baut beide Renderer mit demselben Compiler. |
+| `make previews` und Schrifterzeugung | 16 PNG-Dateien und das SVG-Menüschema ließen sich identisch neu erzeugen. Beide Ergänzungstabellen waren nach erneuter Generierung bytegleich. |
+| Installationsskripte und Absturzschutz | Die vorhandenen Skripttests für Linux und QNX bestanden in temporären Testverzeichnissen. Die simulierte EntryNav2-Absturzsperre verweigerte den vierten schnellen Start wie vorgesehen. |
+| AddressSanitizer und UndefinedBehaviorSanitizer | Beide Renderprogramme liefen ohne gemeldeten Fehler durch. LeakSanitizer konnte unter der Prozessüberwachung nicht starten. Die separate Leckprüfung blieb deaktiviert. |
+| `make arm-check` | 8 von 8 C++-Modulen für `arm-linux-gnueabihf.2.15` kompiliert. Für jede Objektdatei wurden ELF32, Little Endian, ARM, EABI5, Cortex-A15, NEON und die VFP-Registerübergabe bestätigt. |
+| Schutz vor unvollständigem Build | `build` und `verify` ohne `--runtime` brachen erwartungsgemäß vor dem Linken ab. Die Prüfung hinterließ kein Installationspaket. |
+
+Der frühere, separat abgelegte Pixeltest scheiterte schon bei `6ad4195` an der Annahme eines undurchsichtigen Hintergrunds. Er verwendete außerdem die frühere Ringmitte und eine veraltete Dauer der G-Spur. Der aktualisierte Test prüft die transparente Ausgabe, die aktuelle Ringmitte bei (542, 240) und vier Sekunden Ausblendzeit. Die alten PPM-Beispiele ersetzt die PNG-Vorschau. Die bekannte Compilerwarnung in `src/engine_data.cpp` zum Vergleich zweier Enum-Typen in einer statischen Prüfung bleibt bestehen.
+
+## Wiederholen
+
+```sh
+make -C tests clean
+make check
+make previews
+python3 tests/compare_jcw.py
+make arm-check
+```
+
+Der Bildvergleich benötigt den Ausgangscommit in der lokalen Historie. Die [Schrifterzeugung](../../res/jcw-native/README.md) ist nur bei Änderungen am Zeichensatz nötig. Für die zusätzlichen Laufzeitprüfungen wurden die folgenden Befehle nach `make check` ausgeführt.
+
+```sh
+for test in jcw_draw_pixels jcw_preview; do
+  g++ -std=gnu++98 -O1 -g -DJCW_CHECK_TEXT -fno-omit-frame-pointer \
+    -fsanitize=address,undefined -fno-sanitize-recover=all -Isrc \
+    -o "tests/build/san-$test" "tests/$test.cpp" src/jcw_draw.cpp src/jcw_themes.cpp -lz
+  ASAN_OPTIONS=detect_leaks=0 "tests/build/san-$test"
+done
+```
+
+## Offene Prüfungen vor einer Freigabe
+
+1. Für einen vollständigen [Offline-Build](../JCW_EntryNav2_build.md) fehlen ein autorisiertes `runtime.tar` der Ziel-Headunit und `llvm-ifs`. Die Tests konnten daher weder die BMW-Imports gegen die Originalbibliotheken noch ein fertig verlinktes Plugin oder sein Paket prüfen.
+2. Auf einer geeigneten Test-Headunit müssen Laden, Start und Beenden des Plugins sowie der Wechsel der iDrive-Sprache und der Menüs geprüft werden. Der erste Startbildschirm kann vor der ersten Sprachmeldung die Originaltexte anzeigen.
+3. Am stehenden Fahrzeug sind der tatsächliche Bildausschnitt, die Lesbarkeit, die Bedienung und die Rückkehr aus anderen Ansichten zu prüfen. Für die Firmware K1927D1R liegt kein bestätigter Test vor.
+
+Es wurde kein Installationspaket zur Nutzung am Fahrzeug veröffentlicht.

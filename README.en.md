@@ -1,6 +1,8 @@
 # MINI EntryNav2 JCW Panoramic Sport Gauge (`MINI-EntryNav2-JCW-Gauge`)
 
-**Language / 语言：** [简体中文](README.md) | [English](README.en.md)
+**Language / 语言：** [简体中文](README.md) | [English](README.en.md) | [Deutsch](README.de.md)
+
+> [German development branch](README.de.md) · [16 previews](docs/de/README.md) · No installation release. Vehicle tests described below apply to the upstream version. The German build still requires OEM linking and in-car validation.
 
 > **If this project helped or inspired you, please consider giving it a Star ⭐!**
 >

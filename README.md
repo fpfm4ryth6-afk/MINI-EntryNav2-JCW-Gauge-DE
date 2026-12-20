@@ -1,6 +1,8 @@
 # MINI EntryNav2 JCW 全景运动仪表原生插件（`MINI-EntryNav2-JCW-Gauge`）
 
-**语言 / Language：** [简体中文](README.md) | [English](README.en.md)
+**语言 / Language：** [简体中文](README.md) | [English](README.en.md) | [Deutsch](README.de.md)
+
+> [德语开发分支](README.de.md) · [16 张预览图](docs/de/README.md) · 尚未完成车机验证，请勿安装。以下原项目的实车验证结果不适用于此分支。
 
 > **如果这个项目对你有帮助或启发，欢迎点击右上角点个 Star ⭐ 支持一下！**
 >

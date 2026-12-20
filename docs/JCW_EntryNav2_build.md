@@ -1,5 +1,9 @@
 # F56 JCW / EntryNav2 — offline build (1280×480 only)
 
+> The [German development branch](../README.de.md) has no installation release. See the [test report](de/Tests.md) for results and open checks.
+
+Run `make arm-check` (or `python3 toolchain/jcw_arm.py check`) to compile every module without a runtime backup. This uses the same Zig C++ compile command as the full build and checks ARM ELF32, EABI5, Cortex-A15, NEON and hard-float attributes with readelf. All objects are temporary. This command neither links the plugin nor produces a tar.
+
 Use this target, **not** `make db`, `make entrynav2-dist`, or the legacy Windows packer: their resource directories describe the original multi-page gauge. This target generates a fresh resource set in a temporary directory. It does not modify `plugin/`, install anything, or contact a vehicle.
 
 From the project root, with your own authorized EntryNav2 runtime backup:

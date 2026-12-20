@@ -13,14 +13,17 @@ WARN := -Wall -Wextra
 NBT_DATA := $(abspath $(OUT))/nbt-data
 EN2_DATA := $(abspath $(OUT))/entrynav2-data
 PLUGIN_SRC := $(addprefix ../src/,engine_data.cpp cds.cpp render.cpp jcw_draw.cpp jcw_themes.cpp frames.cpp storage.cpp log.cpp)
-SRC := $(PLUGIN_SRC) $(wildcard ../src/*.hpp) ../res/jcw-native/atlas.inc ../res/jcw-native/race_atlas.inc
+SRC := $(PLUGIN_SRC) $(wildcard ../src/*.hpp) $(wildcard ../res/jcw-native/*.inc)
 
 ifeq ($(shell uname -s),Darwin)
 HOST_SO_FLAGS := -Wl,-undefined,dynamic_lookup
 endif
 
 .PHONY: check clean
-check: $(OUT)/test_jcw_snapshot $(OUT)/test_jcw_stats $(OUT)/test_cds_values $(OUT)/app_host_test $(OUT)/libGaugeApp.so $(OUT)/libGaugeApp-entrynav2.so
+check: $(OUT)/jcw_draw_pixels $(OUT)/jcw_preview $(OUT)/test_jcw_snapshot $(OUT)/test_jcw_stats $(OUT)/test_cds_values $(OUT)/app_host_test $(OUT)/libGaugeApp.so $(OUT)/libGaugeApp-entrynav2.so
+	python3 jcw_resource_test.py
+	$(OUT)/jcw_draw_pixels
+	$(OUT)/jcw_preview
 	$(OUT)/test_jcw_snapshot
 	$(OUT)/test_jcw_stats
 	$(OUT)/test_cds_values
@@ -67,6 +70,16 @@ $(OUT)/libGaugeApp-entrynav2.so: $(SRC) | $(OUT)
 $(OUT)/app_host_test: app_host_test.cpp fake_appframework.cpp fake_appframework.hpp ../src/gauge_view.hpp \
                       ../src/gauge_ids.hpp ../src/drive_stats.hpp | $(OUT)
 	$(CXX) -std=gnu++11 $(WARN) -rdynamic -I../src -o $@ app_host_test.cpp fake_appframework.cpp -ldl -lz
+
+DRAW := ../src/jcw_draw.cpp ../src/jcw_themes.cpp
+$(OUT)/jcw_draw_pixels $(OUT)/jcw_preview: $(OUT)/%: %.cpp $(DRAW) $(wildcard ../src/jcw_*.hpp ../res/jcw-native/*.inc) | $(OUT)
+	$(CXX) -std=gnu++98 -O2 $(WARN) -DJCW_CHECK_TEXT -I../src -o $@ $< $(DRAW) -lz
+
+.PHONY: previews
+previews: $(OUT)/jcw_preview
+	mkdir -p ../docs/de
+	$(OUT)/jcw_preview ../docs/de
+	python3 ../toolchain/jcw_menu_preview.py ../docs/de/menues.svg
 
 clean:
 	rm -rf $(OUT)

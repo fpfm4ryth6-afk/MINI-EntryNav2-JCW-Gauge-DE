@@ -72,6 +72,7 @@ double fieldStep(int i) {
 
 void quantizeView(jcw::View& q, const jcw::View& v) {
     memset(&q, 0, sizeof(q));
+    q.german = v.german;
     for (int i = 0; i < 48; ++i) {
         if (v.ok[i]) {
             q.ok[i] = true;
@@ -225,6 +226,8 @@ int renderScreen(const FrameSink& sink,int page,RenderMode mode) {
         MutexLock lock(g_dataMutex);
         theme = g_state.settings.color;
         if (theme < 0 || theme >= jcw::kThemeCount) theme = 0;
+        // Already subscribed by cds.cpp. Native JCW pages do not index the legacy PL/EN frame packs.
+        v.german = (g_state.metrics.language == 1);
         snapshot(v,page,theme,now);
     }
     jcw::View q; quantizeView(q, v);

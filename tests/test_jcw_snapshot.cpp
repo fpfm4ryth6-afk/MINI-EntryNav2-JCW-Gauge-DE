@@ -97,5 +97,40 @@ int main(){
     g_state.settings.color = jcw::kThemeJcwRing;
     assert(renderScreen(out, 0, kOnlyChanged) && themeSeen == jcw::kThemeJcwRing);
     assert(!captured.ok[28] && !captured.ok[20]);
+    // The language participates in the per-page dirty check. Changing only
+    // language must not mutate the captured metrics, history or animation clock.
+    assert(screenForTitle("Sportinstrumente") == 0);
+    assert(screenForTitle("Verbrauch & Fahrt") == 1);
+    assert(screenForTitle("Fahrleistungen") == 2);
+    assert(screenForTitle("Fahrzeugstatus") == 3);
+    assert(screenForTitle("Anzeigedesign") < 0);
+    for (int theme = 0; theme < jcw::kThemeCount; ++theme) {
+        g_state.settings.color = theme;
+        jcw::View before[4];
+        m.language = 0;
+        for (int page = 0; page < 4; ++page) {
+            assert(renderScreen(out, page, kEverything));
+            assert(!captured.german);
+            before[page] = captured;
+        }
+        assert(eng::apply(m, eng::kLanguage, "{\"language\":1}", now));
+        for (int page = 0; page < 4; ++page) {
+            assert(renderScreen(out, page, kOnlyChanged) && captured.german);
+            assert(!memcmp(before[page].ok, captured.ok, sizeof(captured.ok)));
+            assert(!memcmp(before[page].v, captured.v, sizeof(captured.v)));
+            assert(!memcmp(before[page].historyOk, captured.historyOk, sizeof(captured.historyOk)));
+            assert(!memcmp(before[page].history, captured.history, sizeof(captured.history)));
+            assert(!renderScreen(out, page, kOnlyChanged));
+        }
+        assert(!eng::apply(m, eng::kLanguage, "{\"error\":400}", now) && m.language == 1);
+        assert(eng::apply(m, eng::kLanguage, "{\"language\":18}", now));
+        accept = false;
+        assert(!renderScreen(out, 0, kOnlyChanged));
+        accept = true;
+        for (int page = 0; page < 4; ++page)
+            assert(renderScreen(out, page, kOnlyChanged) && !captured.german);
+        assert(eng::apply(m, eng::kLanguage, "{\"language\":3}", now));
+        assert(!renderScreen(out, 3, kOnlyChanged));
+    }
     releaseRenderer();
 }

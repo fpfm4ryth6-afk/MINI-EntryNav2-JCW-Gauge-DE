@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build or independently recheck a JCW EntryNav2 tar using an offline runtime.tar."""
+"""Compile JCW objects, or build and verify an EntryNav2 tar using an offline runtime.tar."""
 import argparse, hashlib, io, os, re, shutil, struct, subprocess, sys, tarfile, tempfile
 from pathlib import Path
 from jcw_resources import ROOT, generate
@@ -64,13 +64,31 @@ def zheaders(work):
     for n in ['zlib.h','zconf.h']: shutil.copyfile(Path(base)/n,hdr/n)
     return hdr
 
-def build(work):
+def compile_objects(work):
     zig=os.environ.get('ZIG','zig'); common=['-target','arm-linux-gnueabihf.2.15','-mcpu=cortex_a15+neon']
     hdr=zheaders(work); objects=[]
     for src in sorted((ROOT/'src').glob('*.cpp')):
         obj=work/(src.stem+'.o'); objects.append(obj)
         subprocess.run([zig,'c++',*common,'-std=gnu++98','-O2','-fPIC','-g0','-Wno-builtin-macro-redefined','-D__DATE__="Jan 01 1970"','-D__TIME__="00:00:00"','-fno-exceptions','-fno-rtti',
              '-fvisibility=hidden','-fvisibility-inlines-hidden','-DGAUGE_ENTRYNAV2','-I',hdr,'-c',src,'-o',obj],check=True)
+    need(objects, 'no C++ sources found')
+    return zig, common, objects
+
+def check_objects(objects):
+    for obj in objects:
+        data = obj.read_bytes()
+        need(data[:7] == b'\x7fELF\x01\x01\x01' and struct.unpack_from('<HH', data, 16) == (1, 40),
+             f'{obj.name}: expected ELF32 little-endian ARM relocatable object')
+        need(struct.unpack_from('<I', data, 36)[0] >> 24 == 5, f'{obj.name}: expected EABI5')
+        attrs = subprocess.check_output([elf_tool(), '-A', obj], text=True, env=dict(os.environ, LC_ALL='C'))
+        need('cortex-a15' in attrs.lower() and 'neon' in attrs.lower(),
+             f'{obj.name}: Cortex-A15/NEON attributes missing')
+        need('Tag_ABI_VFP_args: VFP registers' in attrs or 'AAPCS VFP' in attrs,
+             f'{obj.name}: ARM hard-float calling convention missing')
+        print(f'{obj.name}: Cortex-A15 NEON ELF32 ARM EABI5 hard-float OK')
+
+def build(work):
+    zig, common, objects = compile_objects(work)
     # Old OEM dynamic tables contain local _edata/_end records beyond sh_info.
     # LLD rejects those binaries. Derive link-only interfaces from the actual exports;
     # verify final imports against the untouched originals, not the interfaces.
@@ -119,10 +137,18 @@ def verify(path,work,expected):
     print(hashlib.sha256(path.read_bytes()).hexdigest(),path)
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__); parser.add_argument('command',choices=['build','verify'])
-    parser.add_argument('--runtime',type=Path,required=True); parser.add_argument('--package',type=Path,default=ROOT/'dist/EntryNav2/JCW-1280x480/GaugeApp.tar'); a=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__); parser.add_argument('command',choices=['check','build','verify'])
+    parser.add_argument('--runtime',type=Path); parser.add_argument('--package',type=Path,default=ROOT/'dist/EntryNav2/JCW-1280x480/GaugeApp.tar'); a=parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        work=Path(tmp); stage(a.runtime,work); expected=resources(work)
+        work = Path(tmp)
+        if a.command == 'check':
+            _, _, objects = compile_objects(work)
+            check_objects(objects)
+            print(f'PASS: {len(objects)} temporary ARM objects. No OEM link, ABI audit or package.')
+            return
+        if not a.runtime:
+            parser.error('--runtime is required for build and verify')
+        stage(a.runtime,work); expected=resources(work)
         build(work)
         if a.command=='build':
             a.package.parent.mkdir(parents=True,exist_ok=True)
