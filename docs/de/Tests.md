@@ -79,10 +79,23 @@ for test in jcw_draw_pixels jcw_preview; do
 done
 ```
 
+## Laufzeitarchiv lokal prüfen · 20. Dezember 2026
+
+Der neue Befehl [`check-runtime`](../../README.de.md#vorhandenes-laufzeitarchiv-prüfen) arbeitet offline. Auch `build` und `verify` prüfen vor der Kompilierung die zehn benötigten Bibliotheken. Die Prüfung akzeptiert einen führenden Pfadteil `./`, weist doppelte Einträge und Verweise zurück und kontrolliert die ELF-Kennung, ARM, EABI5 und die Grenzen der Programmkopftabelle. Explizites Soft-Float wird abgelehnt. Fehlende Angaben zum Float-ABI bleiben für ältere Bibliotheken zulässig. Die Prüfung kann weder die Echtheit noch die vollständige Binärkompatibilität bestätigen.
+
+| Prüfung unter Linux mit Python 3.12.16 | Ergebnis |
+|---|---|
+| [Sieben Tests](../../tests/jcw_runtime_test.py) mit künstlichen Dateiköpfen | Alle bestanden. Das Archiv blieb unverändert. Geprüft wurden auch die bytegenaue Übernahme in den temporären Build-Ordner sowie fehlende, doppelte, verlinkte, abgeschnittene, falsch formatierte und architekturfremde Eingaben. |
+| Lokale ARM-Testbibliothek | Dieselbe selbst kompilierte Testbibliothek wurde unter allen zehn erwarteten Pfaden in ein temporäres Archiv gelegt. Die Vorprüfung bestand. Alle zehn Kopien stimmten bytegenau mit dem Testobjekt überein. |
+| `make check` und `make arm-check` | Host-Tests einschließlich der 96 deutschen Renderfälle bestanden. Beide Prüfungen gegen die fehlenden Fahrzeugbibliotheken wurden übersprungen. 8 von 8 ARM-Objekten bestanden die Prüfung. |
+| Schutz vor versehentlicher Aufnahme ins Repository | `git check-ignore` bestätigte die Regeln für `runtime.tar`, `runtime.tar.gz` und `runtime.tgz`. |
+
+Es gab keinen Lauf unter Windows, mit einer Originalbibliothek oder am Fahrzeug. Für diese Änderung blieben die Fahrzeugsoftware, der C++-Quellcode und der Installer unverändert.
+
 ## Offene Prüfungen vor einer Freigabe
 
 1. Für einen vollständigen [Offline-Build](../JCW_EntryNav2_build.md) fehlt noch ein autorisiertes `runtime.tar` der Ziel-Headunit. Die Originalbibliotheken bleiben lokal und gehören nicht ins öffentliche Repository. Die Tests konnten daher weder die BMW-Imports gegen die Originalbibliotheken noch ein fertig verlinktes Plugin oder sein Paket prüfen.
 2. Auf einer geeigneten Test-Headunit müssen Laden, Start und Beenden des Plugins sowie der Wechsel der iDrive-Sprache und der Menüs geprüft werden. Der erste Startbildschirm kann vor der ersten Sprachmeldung die Originaltexte anzeigen.
-3. Am stehenden Fahrzeug sind der tatsächliche Bildausschnitt, die Lesbarkeit, die Bedienung und die Rückkehr aus anderen Ansichten zu prüfen. Für die Firmware K1927D1R liegt kein bestätigter Test vor.
+3. Am stehenden Fahrzeug sind der tatsächliche Bildausschnitt, die Lesbarkeit, die Bedienung und die Rückkehr aus anderen Ansichten zu prüfen. Die Ergebnisse gelten jeweils für die geprüfte Kombination aus Firmware und Display.
 
 Es wurde kein Installationspaket zur Nutzung am Fahrzeug veröffentlicht.

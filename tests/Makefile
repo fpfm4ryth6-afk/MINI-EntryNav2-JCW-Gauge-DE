@@ -22,6 +22,7 @@ endif
 .PHONY: check clean
 check: $(OUT)/jcw_draw_pixels $(OUT)/jcw_preview $(OUT)/test_jcw_snapshot $(OUT)/test_jcw_stats $(OUT)/test_cds_values $(OUT)/app_host_test $(OUT)/libGaugeApp.so $(OUT)/libGaugeApp-entrynav2.so
 	python3 jcw_resource_test.py
+	python3 jcw_runtime_test.py
 	$(OUT)/jcw_draw_pixels
 	$(OUT)/jcw_preview
 	$(OUT)/test_jcw_snapshot

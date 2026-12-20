@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile JCW objects, or build and verify an EntryNav2 tar using an offline runtime.tar."""
+"""Check a local EntryNav2 runtime, compile JCW objects, or build and verify a JCW tar."""
 import argparse, hashlib, io, os, re, shutil, struct, subprocess, sys, tarfile, tempfile
 from pathlib import Path
 from jcw_resources import ROOT, generate
@@ -15,11 +15,39 @@ SCRIPTS=['install.sh','uninstall.sh']
 def need(ok,why):
     if not ok: raise ValueError(why)
 
-def stage(tar, work):
-    with tarfile.open(tar) as t:
-        for soname,name in OEM.items():
-            m=t.getmember(name); need(m.isfile(),f'not a regular OEM library: {name}')
-            (work/soname).write_bytes(t.extractfile(m).read())
+def stage(tar, work=None):
+    """Without a work directory, inspect headers only. Never extract archive paths."""
+    with tarfile.open(tar) as archive:
+        members = {}
+        for member in archive:
+            name = member.name.removeprefix('./')
+            if name not in OEM.values():
+                continue
+            need(name not in members, f'duplicate runtime entry: {name}')
+            need(member.isfile() and member.sparse is None, f'not a regular runtime file: {name}')
+            members[name] = member
+        missing = sorted(set(OEM.values()) - members.keys())
+        need(not missing, 'missing runtime files: ' + ', '.join(missing))
+        for soname, name in OEM.items():
+            with archive.extractfile(members[name]) as src:
+                header = src.read(52)
+                need(len(header) == 52 and header[:7] == b'\x7fELF\x01\x01\x01'
+                     and struct.unpack_from('<HHI', header, 16) == (3, 40, 1)
+                     and struct.unpack_from('<H', header, 40)[0] == 52,
+                     f'expected ARM ELF32 little-endian shared library: {name}')
+                flags = struct.unpack_from('<I', header, 36)[0]
+                offset = struct.unpack_from('<I', header, 28)[0]
+                size, count = struct.unpack_from('<HH', header, 42)
+                need(offset >= 52 and size == 32 and count > 0
+                     and offset + size * count <= members[name].size,
+                     f'invalid program header table bounds: {name}')
+                # Some older ARM libraries leave the float ABI bits unspecified.
+                need(flags >> 24 == 5 and not flags & 0x200,
+                     f'expected EABI5 without explicit soft-float: {name}')
+                if work is not None:
+                    with (work / soname).open('wb') as dst:
+                        dst.write(header)
+                        shutil.copyfileobj(src, dst)
 
 def elf_tool():
     tool=os.environ.get('READELF') or shutil.which('llvm-readelf') or shutil.which('readelf')
@@ -137,8 +165,14 @@ def verify(path,work,expected):
     print(hashlib.sha256(path.read_bytes()).hexdigest(),path)
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__); parser.add_argument('command',choices=['check','build','verify'])
+    parser=argparse.ArgumentParser(description=__doc__); parser.add_argument('command',choices=['check','check-runtime','build','verify'])
     parser.add_argument('--runtime',type=Path); parser.add_argument('--package',type=Path,default=ROOT/'dist/EntryNav2/JCW-1280x480/GaugeApp.tar'); a=parser.parse_args()
+    if a.command != 'check' and not a.runtime:
+        parser.error('--runtime is required for check-runtime, build and verify')
+    if a.command == 'check-runtime':
+        stage(a.runtime)
+        print(f'PASS: {len(OEM)} runtime files, ARM ELF32 headers only. No link, plugin or vehicle test.')
+        return
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         if a.command == 'check':
@@ -146,8 +180,6 @@ def main():
             check_objects(objects)
             print(f'PASS: {len(objects)} temporary ARM objects. No OEM link, ABI audit or package.')
             return
-        if not a.runtime:
-            parser.error('--runtime is required for build and verify')
         stage(a.runtime,work); expected=resources(work)
         build(work)
         if a.command=='build':
@@ -160,4 +192,4 @@ def main():
 
 if __name__=='__main__':
     try: main()
-    except (ValueError,KeyError,OSError,tarfile.TarError,subprocess.CalledProcessError) as exc: sys.exit(f'FAIL: {exc}')
+    except (ValueError,KeyError,OSError,EOFError,tarfile.TarError,subprocess.CalledProcessError) as exc: sys.exit(f'FAIL: {exc}')
