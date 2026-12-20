@@ -20,7 +20,7 @@ def node(parent, tag, **attrs):
     return ET.SubElement(parent, tag, {k:str(v) for k,v in attrs.items()})
 
 def strings(lang):
-    return {
+    rows = {
         1: 'JCW Gauge',
         251: 'Built By TAO · Github.com/cerary',
         260: '运动仪表',
@@ -33,6 +33,16 @@ def strings(lang):
         272: 'F1 PCU-8D',
         273: 'WRC Rally1',
     }
+    if lang == 'de':
+        rows.update({
+            260: 'Sportinstrumente',
+            262: 'Verbrauch & Fahrt',
+            263: 'Fahrleistungen',
+            264: 'Fahrzeugstatus',
+            265: 'Anzeigedesign',
+            270: 'JCW-Ring',
+        })
+    return rows
 
 def xml():
     root = ET.Element('pluginApps')
@@ -91,7 +101,7 @@ def generate(out):
     langs={}
     all_langs = {**LANGS, 'zh-CN': 'Chinese (Simplified)', 'zh-cn': 'Chinese (Simplified)', 'zh-TW': 'Chinese (Traditional)'}
     for lang,name in all_langs.items():
-        rows={100000:name,**strings(ui_lang_of_text_db(lang) if lang in LANGS else 'en')}
+        rows={100000:name,**strings('de' if lang == 'de' else ui_lang_of_text_db(lang) if lang in LANGS else 'en')}
         langs[lang+'.txt']=''.join(f'{k}={v}\n' for k,v in rows.items()).encode('utf-8')
     archive(out/'GaugeApp_ALL_Texts.zip',langs)
 

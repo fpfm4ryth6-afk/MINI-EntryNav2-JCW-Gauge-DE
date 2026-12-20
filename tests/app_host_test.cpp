@@ -131,14 +131,14 @@ int main(int argc, char** argv) {
     CHECK_EQ(g_fake.bufferStreamsDestroyed, beforeCarPlay);
 
     // Switching into Performance, Vehicle Status, and Fuel & Trip renders each screen lazily on demand.
-    feed("hmi.graphicalContext", "{\"menuTitle\":\"Performance\",\"appType\":\"4\"}");
+    feed("hmi.graphicalContext", "{\"menuTitle\":\"Fahrleistungen\",\"appType\":\"4\"}");
     feed("driving.speedActual", "{\"speedActual\":0}");
     runPosted();
     CHECK_EQ(g_fake.modelWrites[2099], 1);
     std::string perf = pixels(2099);
     CHECK(!perf.empty() && perf != home);
 
-    feed("hmi.graphicalContext", "{\"menuTitle\":\"Vehicle Status\",\"appType\":\"4\"}");
+    feed("hmi.graphicalContext", "{\"menuTitle\":\"Fahrzeugstatus\",\"appType\":\"4\"}");
     feed("driving.steeringWheel", "{\"steeringWheel\":{\"angle\":-45.0,\"speed\":0.0,\"error\":0}}");
     runPosted();
     CHECK_EQ(g_fake.modelWrites[3099], 1);
@@ -155,7 +155,7 @@ int main(int argc, char** argv) {
     runPosted();
     CHECK_EQ(g_fake.bufferStreamsDestroyed, n);
 
-    feed("hmi.graphicalContext", "{\"menuTitle\":\"Fuel and trip\",\"appType\":\"4\"}");
+    feed("hmi.graphicalContext", "{\"menuTitle\":\"Verbrauch & Fahrt\",\"appType\":\"4\"}");
     runPosted();
     CHECK_EQ(g_fake.modelWrites[1099], 1);
     std::string trip = pixels(1099);

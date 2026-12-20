@@ -318,11 +318,11 @@ void releaseRenderer() {
     releaseBuffersLocked();
 }
 int screenForTitle(const char* t) {
-    const char* const names[][7]={{"JCW","JCW Gauge","运动仪表","JCW HOME","JCW SPORT MONITOR","GAUGE APP","Home"},
-        {"油耗与行程","JCW TRIP","Fuel and trip","Fuel & Trip","Trip","Spalanie i trasa",0},
-        {"性能计时","JCW PERFORMANCE","Performance","Pomiary",0,0,0},
-        {"车辆状态","JCW VEHICLE","Vehicle Status","Vehicle",0,0,0}};
-    for(int i=0;i<4;++i) for(int j=0;j<7 && names[i][j];++j)
+    const char* const names[][8]={{"JCW","JCW Gauge","运动仪表","JCW HOME","JCW SPORT MONITOR","GAUGE APP","Home","Sportinstrumente"},
+        {"油耗与行程","JCW TRIP","Fuel and trip","Fuel & Trip","Trip","Spalanie i trasa","Verbrauch & Fahrt",0},
+        {"性能计时","JCW PERFORMANCE","Performance","Pomiary","Fahrleistungen",0,0,0},
+        {"车辆状态","JCW VEHICLE","Vehicle Status","Vehicle","Fahrzeugstatus",0,0,0}};
+    for(int i=0;i<4;++i) for(int j=0;j<8 && names[i][j];++j)
         if(!strcasecmp(t,names[i][j])) return i;
     return -1;
 }

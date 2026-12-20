@@ -1,5 +1,5 @@
 """Exercise the JCW generator independently of the upstream multi-resolution generator."""
-import subprocess, sys, tempfile, unittest, xml.etree.ElementTree as ET
+import io, subprocess, sys, tempfile, unittest, xml.etree.ElementTree as ET, zipfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -11,6 +11,16 @@ class Resources(unittest.TestCase):
             first = {p.name:p.read_bytes() for p in Path(d).iterdir()}
             subprocess.run(cmd, check=True)
             self.assertEqual(first, {p.name:p.read_bytes() for p in Path(d).iterdir()})
+            with zipfile.ZipFile(io.BytesIO(first['GaugeApp_ALL_Texts.zip'])) as z:
+                def entries(lang):
+                    return dict(line.split('=', 1) for line in z.read(lang + '.txt').decode('utf-8').splitlines())
+                de = entries('de')
+                self.assertEqual({k: de[k] for k in ('260','262','263','264','265','270')}, {
+                    '260':'Sportinstrumente', '262':'Verbrauch & Fahrt', '263':'Fahrleistungen',
+                    '264':'Fahrzeugstatus', '265':'Anzeigedesign', '270':'JCW-Ring'})
+                self.assertEqual(de['251'], entries('zh-CN')['251'])
+                self.assertEqual(entries('zh-CN')['260'], '运动仪表')
+                self.assertEqual(set(de), set(entries('en-UK')))
             xml = ET.fromstring(first['GaugeApp.xml'])
             self.assertEqual(xml.find('.//entryButton').get('action'), '8')
             self.assertEqual(xml.find('.//hmiAction[@id="8"]').get('target'), '10')
