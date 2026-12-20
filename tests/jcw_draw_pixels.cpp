@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Check native 1280x480 RGBA output, including cache transitions and animations.
+// Zig -O2 defines NDEBUG by default. These standalone tests must always check their assertions.
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "jcw_draw.hpp"
 #include "jcw_text.hpp"
 #include <assert.h>

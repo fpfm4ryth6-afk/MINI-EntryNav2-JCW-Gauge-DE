@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Render synthetic data with the production rasterizer. No HMI or car required.
+// Zig -O2 defines NDEBUG by default. These standalone tests must always check their assertions.
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "jcw_draw.hpp"
 #include "jcw_png.hpp"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 namespace {
@@ -60,8 +65,16 @@ void preview(const char *dir, int t, int p) {
     int len = snprintf(path, sizeof(path), "%s/%s-%s.png", dir, themes[t], pages[p]);
     assert(len > 0 && len < (int)sizeof(path));
     FILE *f = fopen(path, "wb");
-    assert(f && fwrite(png, 1, n, f) == n);
-    assert(!fclose(f));
+    if (!f) {
+        perror(path);
+        exit(EXIT_FAILURE);
+    }
+    size_t written = fwrite(png, 1, n, f);
+    int status = fclose(f);
+    if (written != n || status != 0) {
+        fprintf(stderr, "Failed to write PNG: %s\n", path);
+        exit(EXIT_FAILURE);
+    }
 }
 }
 

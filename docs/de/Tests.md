@@ -28,7 +28,7 @@ Verwendet wurden Linux x86-64, GCC 14.2.0, GNU readelf 2.44, Python 3.12.16, Pil
 | `python3 tests/compare_jcw.py` | 96 von 96 unveränderten Sprachansichten waren im direkten RGBA-Vergleich pixelgleich mit `6ad4195`. Der Test baut beide Renderer mit demselben Compiler. |
 | `make previews` und Schrifterzeugung | 16 PNG-Dateien und das SVG-Menüschema ließen sich identisch neu erzeugen. Beide Ergänzungstabellen waren nach erneuter Generierung bytegleich. |
 | Installationsskripte und Absturzschutz | Die vorhandenen Skripttests für Linux und QNX bestanden in temporären Testverzeichnissen. Die simulierte EntryNav2-Absturzsperre verweigerte den vierten schnellen Start wie vorgesehen. |
-| AddressSanitizer und UndefinedBehaviorSanitizer | Beide Renderprogramme liefen ohne gemeldeten Fehler durch. LeakSanitizer konnte unter der Prozessüberwachung nicht starten. Die separate Leckprüfung blieb deaktiviert. |
+| AddressSanitizer und UndefinedBehaviorSanitizer | Beide Renderprogramme liefen ohne gemeldeten Fehler durch. LeakSanitizer konnte unter der Prozessüberwachung nicht starten. Die separate Speicherprüfung erfolgte deshalb mit Valgrind (siehe unten). |
 | `make arm-check` | 8 von 8 C++-Modulen für `arm-linux-gnueabihf.2.15` kompiliert. Für jede Objektdatei wurden ELF32, Little Endian, ARM, EABI5, Cortex-A15, NEON und die VFP-Registerübergabe bestätigt. |
 | Schutz vor unvollständigem Build | `build` und `verify` ohne `--runtime` brachen erwartungsgemäß vor dem Linken ab. Die Prüfung hinterließ kein Installationspaket. |
 
@@ -55,9 +55,33 @@ for test in jcw_draw_pixels jcw_preview; do
 done
 ```
 
+## Nachprüfung vom 20. Dezember 2026
+
+Beim ersten Versuch mit Zig 0.17.1 und `-O2` war `NDEBUG` gesetzt. Dadurch übersprang der Compiler die Prüfbedingungen in `assert` und auch die darin enthaltenen Schreibaufrufe der Vorschau. Die erzeugten Dateien waren leer. Dieser Lauf zählt nicht als Nachweis. Die vorherigen Host-Tests mit GCC waren davon nicht betroffen.
+
+Die beiden eigenständigen Renderprogramme aktivieren ihre Prüfbedingungen jetzt auch mit optimiertem Zig-Build. Die PNG-Ausgabe prüft Öffnen, Schreiben und Schließen unabhängig von `assert`. Ein fehlendes Zielverzeichnis löste im Negativtest den erwarteten Fehler aus. Der Produktivcode blieb gegenüber [a2cfb5f](https://github.com/fpfm4ryth6-afk/MINI-EntryNav2-JCW-Gauge-DE/commit/a2cfb5fdd95027616281b0676b16d3e13626c935) unverändert.
+
+| Nachprüfung | Ergebnis |
+|---|---|
+| Host | `make check`, `make previews` und der Vergleich aller 96 Originalansichten bestanden erneut. Die OEM-Tests bleiben ausgenommen. |
+| Valgrind Memcheck 3.24.0, Linux x86-64 | Der Pixeltest gab 11 von 11 Speicherblöcken frei, die Vorschautests 506 von 506. Beide Programme meldeten 0 Fehler und 0 verbleibende Bytes. Das Ergebnis gilt für diese Testläufe. |
+| ARM-Emulation mit QEMU 10.0.13 | Der Pixeltest und die 96 deutschen Renderfälle bestanden auf einem emulierten Cortex-A15. Die 16 Vorschau-PNGs stimmten bytegenau mit den abgelegten Host-Bildern überein. |
+| LLVM 19.1.7 | `llvm-ifs` erzeugte aus einer eigenen ARM-Testbibliothek eine ELF-Schnittstelle mit dem erwarteten exportierten Symbol. Es wurden keine BMW-Dateien verwendet. |
+
+Für die Emulation wurden nur die beiden Testprogramme mit den Renderern statisch kompiliert. Verwendet wurden Zig 0.17.1, `-target arm-linux-musleabihf -mcpu=cortex_a15+neon -O2 -DJCW_CHECK_TEXT` und für die Vorschau zlib 1.3.1. Die Ausführung mit `qemu-arm -cpu cortex-a15` prüft den Renderer unabhängig von der BMW-Laufzeit. Das eigentliche Plugin benötigt weiterhin die oben genannte glibc-Zielumgebung.
+
+Die Speicherprüfung lässt sich nach `make check` mit installiertem Valgrind wiederholen.
+
+```sh
+for test in jcw_draw_pixels jcw_preview; do
+  valgrind --tool=memcheck --leak-check=full --show-leak-kinds=all \
+    --errors-for-leak-kinds=all --error-exitcode=11 "tests/build/$test" || exit 1
+done
+```
+
 ## Offene Prüfungen vor einer Freigabe
 
-1. Für einen vollständigen [Offline-Build](../JCW_EntryNav2_build.md) fehlen ein autorisiertes `runtime.tar` der Ziel-Headunit und `llvm-ifs`. Die Tests konnten daher weder die BMW-Imports gegen die Originalbibliotheken noch ein fertig verlinktes Plugin oder sein Paket prüfen.
+1. Für einen vollständigen [Offline-Build](../JCW_EntryNav2_build.md) fehlt noch ein autorisiertes `runtime.tar` der Ziel-Headunit. Die Originalbibliotheken bleiben lokal und gehören nicht ins öffentliche Repository. Die Tests konnten daher weder die BMW-Imports gegen die Originalbibliotheken noch ein fertig verlinktes Plugin oder sein Paket prüfen.
 2. Auf einer geeigneten Test-Headunit müssen Laden, Start und Beenden des Plugins sowie der Wechsel der iDrive-Sprache und der Menüs geprüft werden. Der erste Startbildschirm kann vor der ersten Sprachmeldung die Originaltexte anzeigen.
 3. Am stehenden Fahrzeug sind der tatsächliche Bildausschnitt, die Lesbarkeit, die Bedienung und die Rückkehr aus anderen Ansichten zu prüfen. Für die Firmware K1927D1R liegt kein bestätigter Test vor.
 
